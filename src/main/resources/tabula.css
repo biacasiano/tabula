@@ -1,0 +1,255 @@
+/* tabula — estilos do quadro. A cor do cartão representa a importância; a altura, a duração. */
+
+.root {
+    -fx-font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -fx-font-size: 13px;
+    -fx-background-color: #f1f3f5;
+}
+
+/* ------------------------------------------------------------ barra do topo */
+
+.barra-topo {
+    -fx-background-color: white;
+    -fx-border-color: #dee2e6;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 10 16 10 16;
+}
+
+.titulo-app {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #212529;
+}
+
+.rotulo-periodo {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #343a40;
+    -fx-padding: 0 0 0 8;
+}
+
+.botao-primario {
+    -fx-background-color: #228be6;
+    -fx-background-radius: 6;
+    -fx-font-weight: bold;
+}
+
+.botao-primario:hover {
+    -fx-background-color: #1c7ed6;
+}
+
+.botao-primario > .label {
+    -fx-text-fill: white;
+}
+
+.botao-primario > .arrow-button > .arrow {
+    -fx-background-color: white;
+}
+
+/* ----------------------------------------------------------- barra lateral */
+
+.scroll-pane.rolagem-lateral,
+.scroll-pane.rolagem-lateral > .viewport {
+    -fx-background-color: white;
+}
+
+.barra-lateral {
+    -fx-background-color: white;
+    -fx-padding: 16;
+}
+
+.secao-titulo {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #868e96;
+}
+
+.subtitulo {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #495057;
+    -fx-padding: 6 0 0 0;
+}
+
+.dica {
+    -fx-font-size: 11px;
+    -fx-text-fill: #868e96;
+}
+
+.resumo-valor {
+    -fx-font-weight: bold;
+}
+
+.ponto {
+    -fx-background-radius: 5;
+}
+
+.ponto-alta {
+    -fx-background-color: #e03131;
+}
+
+.ponto-media {
+    -fx-background-color: #f59f00;
+}
+
+.ponto-baixa {
+    -fx-background-color: #4dabf7;
+}
+
+/* ------------------------------------------------------------------ quadro */
+
+.scroll-pane.area-quadro {
+    -fx-background-color: transparent;
+    -fx-background: white;
+    -fx-padding: 0;
+}
+
+.colunas {
+    -fx-background-color: white;
+}
+
+.coluna-dia {
+    -fx-background-color: white;
+    -fx-border-color: #e9ecef;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 12 10 12 10;
+}
+
+.coluna-dia.hoje {
+    -fx-background-color: #f4f9ff;
+}
+
+.coluna-dia:alvo {
+    -fx-background-color: #e7f5ff;
+}
+
+.dia-nome {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #212529;
+}
+
+.hoje .dia-nome {
+    -fx-text-fill: #1c7ed6;
+}
+
+.dia-data {
+    -fx-font-size: 12px;
+    -fx-text-fill: #868e96;
+}
+
+.dia-resumo {
+    -fx-font-size: 11px;
+    -fx-text-fill: #868e96;
+}
+
+.carga-trilho {
+    -fx-background-color: #e9ecef;
+    -fx-background-radius: 3;
+}
+
+.carga-preenchimento {
+    -fx-background-color: #74c0fc;
+    -fx-background-radius: 3;
+}
+
+.carga-preenchimento.carga-alta {
+    -fx-background-color: #c92a2a;
+}
+
+.vazio {
+    -fx-text-fill: #adb5bd;
+    -fx-font-size: 12px;
+    -fx-padding: 12 0 0 0;
+}
+
+/* ----------------------------------------------------------------- cartões */
+
+.cartao {
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-width: 1 1 1 5;
+    -fx-padding: 8 10 8 10;
+    -fx-cursor: hand;
+}
+
+.cartao-alta {
+    -fx-background-color: #ffc9c9;
+    -fx-border-color: #e03131;
+}
+
+.cartao-media {
+    -fx-background-color: #ffe8a3;
+    -fx-border-color: #f59f00;
+}
+
+.cartao-baixa {
+    -fx-background-color: #d0ebff;
+    -fx-border-color: #4dabf7;
+}
+
+/* Vem depois das cores de importância para sobrescrever a borda. */
+.cartao-conflito {
+    -fx-border-color: #212529;
+    -fx-border-style: dashed;
+}
+
+.cartao-concluido {
+    -fx-opacity: 0.55;
+}
+
+.cartao-horario {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #212529;
+}
+
+.cartao-duracao {
+    -fx-font-size: 11px;
+    -fx-text-fill: #495057;
+}
+
+.cartao-titulo {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #212529;
+}
+
+.cartao-detalhe {
+    -fx-font-size: 11px;
+    -fx-text-fill: #495057;
+}
+
+.chip-tipo {
+    -fx-font-size: 9px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #495057;
+    -fx-background-color: rgba(255, 255, 255, 0.65);
+    -fx-background-radius: 8;
+    -fx-padding: 1 6 1 6;
+}
+
+.badge-conflito {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+    -fx-background-color: #212529;
+    -fx-background-radius: 9;
+    -fx-min-width: 18;
+    -fx-alignment: center;
+    -fx-padding: 0 5 0 5;
+}
+
+/* ------------------------------------------------------------ barra de status */
+
+.barra-status {
+    -fx-background-color: white;
+    -fx-border-color: #dee2e6;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 6 16 6 16;
+}
+
+.status-texto {
+    -fx-font-size: 12px;
+    -fx-text-fill: #495057;
+}
