@@ -2,21 +2,27 @@ package br.com.tabula.ui;
 
 import br.com.tabula.model.DiaSemana;
 import br.com.tabula.model.Evento;
+import br.com.tabula.model.Importancia;
+import br.com.tabula.model.Lembrete;
+import br.com.tabula.model.Reuniao;
+import br.com.tabula.model.Tarefa;
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Composite;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.Stroke;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -24,62 +30,60 @@ import java.util.function.Consumer;
 import javax.swing.JPanel;
 
 /**
- * Painel principal estilo quadro branco: 7 colunas (Segunda a Domingo) e eixo vertical
- * de horários (07:00 às 22:00). Posiciona os cartões proporcionalmente à duração e
- * acomoda eventos sobrepostos lado a lado na mesma coluna.
+ * Quadro branco semanal minimalista (seg a dom), inspirado no estilo editorial:
+ * cartões empilhados por dia em ordem de horário com altura proporcional à duração
+ * e legenda integrada de cores e transparências no rodapé.
  */
 public class QuadroSemanalPanel extends JPanel {
 
     private static final int TOTAL_DIAS = DiaSemana.values().length;
-    private static final int MINUTO_INICIO_GRADE = Tema.HORA_INICIO * 60;
-    private static final int MINUTO_FIM_GRADE = Tema.HORA_FIM * 60;
-    private static final int TOTAL_HORAS = Tema.HORA_FIM - Tema.HORA_INICIO;
+    private static final int MARGEM_EXTERNA_X = 24;
+    private static final int MARGEM_EXTERNA_TOP = 4;
+    private static final int MARGEM_EXTERNA_BOTTOM = 20;
+    private static final int PADDING_QUADRO = 22;
+    private static final int ALTURA_TOPO_QUADRO = 66;
+    private static final int ALTURA_RODAPE_QUADRO = 66;
+    private static final int GAP_COLUNA = 10;
+    private static final int GAP_CARTAO = 8;
+    private static final float PIXELS_POR_MINUTO = 1.15f;
+    private static final int ALTURA_MINIMA_CARTAO = 48;
+    private static final int ALTURA_MINIMA_CONTEUDO = 380;
 
     private final DiaSemana diaAtual = DiaSemana.fromDayOfWeek(LocalDate.now().getDayOfWeek());
     private final Consumer<Evento> onCartaoClicado;
-    private final BiConsumer<DiaSemana, LocalTime> onDuploCliqueVazio;
-    private final CabecalhoDiasPanel cabecalhoPanel;
+    private final BiConsumer<DiaSemana, LocalTime> onDuploCliqueColuna;
 
     private List<Evento> eventos = List.of();
     private final List<CartaoEvento> cartoes = new ArrayList<>();
+    private int totalCadastrados;
+    private int alturaConteudo = ALTURA_MINIMA_CONTEUDO;
 
     public QuadroSemanalPanel(Consumer<Evento> onCartaoClicado,
-                              BiConsumer<DiaSemana, LocalTime> onDuploCliqueVazio) {
+                              BiConsumer<DiaSemana, LocalTime> onDuploCliqueColuna) {
         this.onCartaoClicado = onCartaoClicado;
-        this.onDuploCliqueVazio = onDuploCliqueVazio;
-        this.cabecalhoPanel = new CabecalhoDiasPanel();
+        this.onDuploCliqueColuna = onDuploCliqueColuna;
 
         setLayout(null);
-        setBackground(Tema.FUNDO_QUADRO);
+        setBackground(Tema.FUNDO_PAPEL);
         setOpaque(true);
-
-        int alturaTotal = Tema.MARGEM_SUPERIOR_GRADE
-                + TOTAL_HORAS * Tema.PIXELS_POR_HORA
-                + Tema.MARGEM_INFERIOR_GRADE;
-        setPreferredSize(new Dimension(1120, alturaTotal));
+        atualizarTamanhoPreferido();
 
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && e.getButton() == MouseEvent.BUTTON1 && onDuploCliqueVazio != null) {
-                    tratarDuploCliqueVazio(e.getX(), e.getY());
+                if (e.getClickCount() == 2 && e.getButton() == MouseEvent.BUTTON1 && onDuploCliqueColuna != null) {
+                    tratarDuploClique(e.getX(), e.getY());
                 }
             }
         });
     }
 
     /**
-     * Retorna o cabeçalho fixo com os nomes dos dias da semana para usar no JScrollPane.
+     * Atualiza os eventos exibidos e o contador total.
      */
-    public JPanel getCabecalhoPanel() {
-        return cabecalhoPanel;
-    }
-
-    /**
-     * Atualiza a lista de eventos exibidos no quadro.
-     */
-    public void setEventos(List<Evento> novosEventos) {
+    public void setEventos(List<Evento> novosEventos, int totalCadastrados) {
         this.eventos = novosEventos == null ? List.of() : List.copyOf(novosEventos);
+        this.totalCadastrados = totalCadastrados;
         reconstruirCartoes();
     }
 
@@ -92,6 +96,7 @@ public class QuadroSemanalPanel extends JPanel {
             add(cartao);
         }
         posicionarCartoes();
+        atualizarTamanhoPreferido();
         revalidate();
         repaint();
     }
@@ -100,125 +105,77 @@ public class QuadroSemanalPanel extends JPanel {
     public void doLayout() {
         super.doLayout();
         posicionarCartoes();
-        cabecalhoPanel.repaint();
     }
 
     private void posicionarCartoes() {
-        int larguraDisponivel = Math.max(280, getWidth() - Tema.LARGURA_COLUNA_HORA);
-        double larguraColuna = (double) larguraDisponivel / TOTAL_DIAS;
+        int larguraQuadro = Math.max(600, getWidth() - MARGEM_EXTERNA_X * 2);
+        int larguraInterna = larguraQuadro - PADDING_QUADRO * 2;
+        double larguraColuna = (double) (larguraInterna - GAP_COLUNA * (TOTAL_DIAS - 1)) / TOTAL_DIAS;
 
-        // Agrupa cartões por dia para resolver eventuais sobreposições
+        int xInicioColunas = MARGEM_EXTERNA_X + PADDING_QUADRO;
+        int yInicioCartoes = MARGEM_EXTERNA_TOP + PADDING_QUADRO + ALTURA_TOPO_QUADRO;
+
         Map<DiaSemana, List<CartaoEvento>> porDia = new EnumMap<>(DiaSemana.class);
         for (CartaoEvento cartao : cartoes) {
             porDia.computeIfAbsent(cartao.getEvento().getDiaSemana(), d -> new ArrayList<>()).add(cartao);
         }
 
-        for (Map.Entry<DiaSemana, List<CartaoEvento>> entry : porDia.entrySet()) {
-            int indiceDia = entry.getKey().ordinal();
-            List<CartaoEvento> listaDia = entry.getValue();
+        int maiorAlturaColuna = 0;
+
+        for (DiaSemana dia : DiaSemana.values()) {
+            List<CartaoEvento> listaDia = porDia.get(dia);
+            if (listaDia == null || listaDia.isEmpty()) {
+                continue;
+            }
             listaDia.sort(Comparator
-                    .comparingInt((CartaoEvento c) -> c.getEvento().getMinutoInicio())
-                    .thenComparing(Comparator.comparingInt((CartaoEvento c) -> c.getEvento().getDuracaoMinutos()).reversed()));
+                    .comparing(c -> c.getEvento().getHoraInicio()));
 
-            Map<CartaoEvento, PosicaoSubColuna> layoutDia = calcularSubColunas(listaDia);
+            int xCol = (int) Math.round(xInicioColunas + dia.ordinal() * (larguraColuna + GAP_COLUNA));
+            int wCol = Math.max(60, (int) Math.round(larguraColuna));
+            int yAtual = yInicioCartoes;
 
-            double xBaseDia = Tema.LARGURA_COLUNA_HORA + indiceDia * larguraColuna;
             for (CartaoEvento cartao : listaDia) {
-                Evento ev = cartao.getEvento();
-                PosicaoSubColuna pos = layoutDia.get(cartao);
+                int altura = calcularAlturaCartao(cartao.getEvento().getDuracaoMinutos());
+                cartao.setBounds(xCol, yAtual, wCol, altura);
+                yAtual += altura + GAP_CARTAO;
+            }
 
-                double larguraSub = larguraColuna / pos.totalSubColunas;
-                int x = (int) Math.round(xBaseDia + pos.indiceSubColuna * larguraSub) + Tema.MARGEM_CARTAO;
-                int w = Math.max(24, (int) Math.round(larguraSub) - Tema.MARGEM_CARTAO * 2);
-
-                int minInicioVisivel = Math.max(MINUTO_INICIO_GRADE, ev.getMinutoInicio());
-                int minFimVisivel = Math.min(MINUTO_FIM_GRADE, ev.getMinutoFim());
-                int y = minutoParaY(minInicioVisivel);
-                int alturaBruta = minutoParaY(minFimVisivel) - y;
-                int h = Math.max(24, alturaBruta - 2);
-
-                cartao.setBounds(x, y + 1, w, h);
+            int alturaUsada = yAtual - yInicioCartoes;
+            if (alturaUsada > maiorAlturaColuna) {
+                maiorAlturaColuna = alturaUsada;
             }
         }
+
+        alturaConteudo = Math.max(ALTURA_MINIMA_CONTEUDO, maiorAlturaColuna + 16);
     }
 
-    /**
-     * Divide eventos sobrepostos do mesmo dia em subcolunas lado a lado (estilo agenda moderna).
-     */
-    private Map<CartaoEvento, PosicaoSubColuna> calcularSubColunas(List<CartaoEvento> listaDia) {
-        Map<CartaoEvento, PosicaoSubColuna> resultado = new HashMap<>();
-        List<CartaoEvento> grupoAtual = new ArrayList<>();
-        int fimGrupo = -1;
-
-        for (CartaoEvento cartao : listaDia) {
-            Evento ev = cartao.getEvento();
-            if (grupoAtual.isEmpty() || ev.getMinutoInicio() < fimGrupo) {
-                grupoAtual.add(cartao);
-                fimGrupo = Math.max(fimGrupo, ev.getMinutoFim());
-            } else {
-                atribuirSubColunasDoGrupo(grupoAtual, resultado);
-                grupoAtual = new ArrayList<>();
-                grupoAtual.add(cartao);
-                fimGrupo = ev.getMinutoFim();
-            }
-        }
-        if (!grupoAtual.isEmpty()) {
-            atribuirSubColunasDoGrupo(grupoAtual, resultado);
-        }
-        return resultado;
+    private int calcularAlturaCartao(int duracaoMinutos) {
+        return Math.max(ALTURA_MINIMA_CARTAO, Math.round(duracaoMinutos * PIXELS_POR_MINUTO));
     }
 
-    private void atribuirSubColunasDoGrupo(List<CartaoEvento> grupo,
-                                           Map<CartaoEvento, PosicaoSubColuna> destino) {
-        List<Integer> fimPorColuna = new ArrayList<>();
-        Map<CartaoEvento, Integer> colunaAtribuida = new HashMap<>();
-
-        for (CartaoEvento cartao : grupo) {
-            int inicio = cartao.getEvento().getMinutoInicio();
-            int colunaLivre = -1;
-            for (int i = 0; i < fimPorColuna.size(); i++) {
-                if (fimPorColuna.get(i) <= inicio) {
-                    colunaLivre = i;
-                    break;
-                }
-            }
-            if (colunaLivre == -1) {
-                colunaLivre = fimPorColuna.size();
-                fimPorColuna.add(cartao.getEvento().getMinutoFim());
-            } else {
-                fimPorColuna.set(colunaLivre, cartao.getEvento().getMinutoFim());
-            }
-            colunaAtribuida.put(cartao, colunaLivre);
-        }
-
-        int totalColunas = Math.max(1, fimPorColuna.size());
-        for (CartaoEvento cartao : grupo) {
-            destino.put(cartao, new PosicaoSubColuna(colunaAtribuida.get(cartao), totalColunas));
-        }
+    private void atualizarTamanhoPreferido() {
+        int alturaTotal = MARGEM_EXTERNA_TOP
+                + PADDING_QUADRO * 2
+                + ALTURA_TOPO_QUADRO
+                + alturaConteudo
+                + ALTURA_RODAPE_QUADRO
+                + MARGEM_EXTERNA_BOTTOM;
+        setPreferredSize(new Dimension(1120, alturaTotal));
     }
 
-    private int minutoParaY(int minutoDoDia) {
-        double pixelsPorMinuto = Tema.PIXELS_POR_HORA / 60.0;
-        return Tema.MARGEM_SUPERIOR_GRADE + (int) Math.round((minutoDoDia - MINUTO_INICIO_GRADE) * pixelsPorMinuto);
-    }
+    private void tratarDuploClique(int x, int y) {
+        int xInicio = MARGEM_EXTERNA_X + PADDING_QUADRO;
+        int larguraQuadro = Math.max(600, getWidth() - MARGEM_EXTERNA_X * 2);
+        int larguraInterna = larguraQuadro - PADDING_QUADRO * 2;
+        int yInicio = MARGEM_EXTERNA_TOP + PADDING_QUADRO + ALTURA_TOPO_QUADRO - 24;
+        int yFim = yInicio + alturaConteudo + 24;
 
-    private void tratarDuploCliqueVazio(int x, int y) {
-        if (x < Tema.LARGURA_COLUNA_HORA) {
+        if (x < xInicio || x > xInicio + larguraInterna || y < yInicio || y > yFim) {
             return;
         }
-        int larguraDisponivel = Math.max(1, getWidth() - Tema.LARGURA_COLUNA_HORA);
-        double larguraColuna = (double) larguraDisponivel / TOTAL_DIAS;
-        int indiceDia = Math.min(TOTAL_DIAS - 1, Math.max(0, (int) ((x - Tema.LARGURA_COLUNA_HORA) / larguraColuna)));
-
-        double pixelsPorMinuto = Tema.PIXELS_POR_HORA / 60.0;
-        int minutosDesdeInicio = (int) Math.round((y - Tema.MARGEM_SUPERIOR_GRADE) / pixelsPorMinuto);
-        int minutoBruto = MINUTO_INICIO_GRADE + Math.max(0, minutosDesdeInicio);
-        // Arredonda para múltiplos de 30 minutos dentro da faixa da grade
-        int minutoArredondado = (minutoBruto / 30) * 30;
-        minutoArredondado = Math.max(MINUTO_INICIO_GRADE, Math.min(MINUTO_FIM_GRADE - 30, minutoArredondado));
-
-        LocalTime hora = LocalTime.of(minutoArredondado / 60, minutoArredondado % 60);
-        onDuploCliqueVazio.accept(DiaSemana.values()[indiceDia], hora);
+        double passo = (double) (larguraInterna + GAP_COLUNA) / TOTAL_DIAS;
+        int indiceDia = Math.min(TOTAL_DIAS - 1, Math.max(0, (int) ((x - xInicio) / passo)));
+        onDuploCliqueColuna.accept(DiaSemana.values()[indiceDia], LocalTime.of(9, 0));
     }
 
     @Override
@@ -229,142 +186,154 @@ public class QuadroSemanalPanel extends JPanel {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB);
 
-            int largura = getWidth();
-            int altura = getHeight();
-            int larguraGrade = Math.max(1, largura - Tema.LARGURA_COLUNA_HORA);
-            double larguraColuna = (double) larguraGrade / TOTAL_DIAS;
+            int xQuadro = MARGEM_EXTERNA_X;
+            int yQuadro = MARGEM_EXTERNA_TOP;
+            int wQuadro = Math.max(600, getWidth() - MARGEM_EXTERNA_X * 2);
+            int hQuadro = Math.max(
+                    PADDING_QUADRO * 2 + ALTURA_TOPO_QUADRO + alturaConteudo + ALTURA_RODAPE_QUADRO,
+                    getHeight() - MARGEM_EXTERNA_TOP - MARGEM_EXTERNA_BOTTOM
+            );
 
-            // Fundo suave na coluna do dia atual
-            int xHoje = (int) Math.round(Tema.LARGURA_COLUNA_HORA + diaAtual.ordinal() * larguraColuna);
-            int wHoje = (int) Math.round(larguraColuna);
-            g2.setColor(Tema.FUNDO_DIA_ATUAL_COLUNA);
-            g2.fillRect(xHoje, 0, wHoje, altura);
+            // Container arredondado do quadro branco
+            RoundRectangle2D.Float quadro = new RoundRectangle2D.Float(xQuadro, yQuadro, wQuadro - 1, hQuadro - 1, 12, 12);
+            g2.setColor(Tema.FUNDO_QUADRO);
+            g2.fill(quadro);
+            g2.setColor(Tema.BORDA);
+            g2.setStroke(new BasicStroke(1.1f));
+            g2.draw(quadro);
 
-            // Linhas horizontais (hora cheia sólida + meia hora pontilhada) e rótulos de horário
-            Stroke strokeSolido = new BasicStroke(1.0f);
-            Stroke strokeMeiaHora = new BasicStroke(
-                    1.0f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
-                    1.0f, new float[]{3.0f, 4.0f}, 0.0f);
+            int xInterno = xQuadro + PADDING_QUADRO;
+            int wInterno = wQuadro - PADDING_QUADRO * 2;
+            int yInterno = yQuadro + PADDING_QUADRO;
 
-            g2.setFont(Tema.fonteBase(11.5f));
-            FontMetrics fmHora = g2.getFontMetrics();
+            // Linha superior discreta: "semana · segunda a domingo" e contador/dica
+            g2.setFont(Tema.fonteBase(12f));
+            g2.setColor(Tema.TEXTO_SECUNDARIO);
+            FontMetrics fmTopo = g2.getFontMetrics();
+            g2.drawString("semana · segunda a domingo", xInterno, yInterno + fmTopo.getAscent());
 
-            for (int h = Tema.HORA_INICIO; h <= Tema.HORA_FIM; h++) {
-                int y = minutoParaY(h * 60);
+            String textoDireita = formatarContador() + " · duplo clique na coluna para criar";
+            int wDireita = fmTopo.stringWidth(textoDireita);
+            if (wInterno - wDireita > 240) {
+                g2.drawString(textoDireita, xInterno + wInterno - wDireita, yInterno + fmTopo.getAscent());
+            }
 
-                // Rótulo do horário à esquerda
-                String rotulo = String.format("%02d:00", h);
-                int textoW = fmHora.stringWidth(rotulo);
-                g2.setColor(Tema.TEXTO_SECUNDARIO);
-                g2.drawString(rotulo, Tema.LARGURA_COLUNA_HORA - textoW - 10, y + fmHora.getAscent() / 2 - 1);
+            // Cabeçalhos das 7 colunas (seg a dom) com linha divisória fina abaixo
+            double larguraColuna = (double) (wInterno - GAP_COLUNA * (TOTAL_DIAS - 1)) / TOTAL_DIAS;
+            int yCabecalhoDia = yInterno + 32;
+            int yLinhaDia = yCabecalhoDia + 18;
+            int yTopoRodape = yQuadro + hQuadro - PADDING_QUADRO - ALTURA_RODAPE_QUADRO + 8;
 
-                // Linha sólida da hora cheia
-                g2.setStroke(strokeSolido);
-                g2.setColor(Tema.LINHA_HORA);
-                g2.drawLine(Tema.LARGURA_COLUNA_HORA, y, largura, y);
+            DiaSemana[] dias = DiaSemana.values();
+            for (int i = 0; i < TOTAL_DIAS; i++) {
+                DiaSemana dia = dias[i];
+                int xCol = (int) Math.round(xInterno + i * (larguraColuna + GAP_COLUNA));
+                int wCol = (int) Math.round(larguraColuna);
+                boolean ehHoje = dia == diaAtual;
 
-                // Linha pontilhada da meia hora
-                if (h < Tema.HORA_FIM) {
-                    int yMeia = minutoParaY(h * 60 + 30);
-                    g2.setStroke(strokeMeiaHora);
-                    g2.setColor(Tema.LINHA_MEIA_HORA);
-                    g2.drawLine(Tema.LARGURA_COLUNA_HORA, yMeia, largura, yMeia);
+                // Fundo bem sutil na coluna do dia atual
+                if (ehHoje) {
+                    g2.setColor(Tema.FUNDO_COLUNA_HOJE);
+                    g2.fill(new RoundRectangle2D.Float(xCol - 3, yLinhaDia + 4, wCol + 6,
+                            Math.max(40, yTopoRodape - yLinhaDia - 14), 8, 8));
                 }
+
+                String rotuloDia = dia.getAbreviacao().toLowerCase() + (ehHoje ? " •" : "");
+                g2.setFont(ehHoje ? Tema.fonteNegrito(12.5f) : Tema.fonteBase(12.5f));
+                g2.setColor(ehHoje ? Tema.TEXTO_PRINCIPAL : Tema.TEXTO_SECUNDARIO);
+                g2.drawString(rotuloDia, xCol, yCabecalhoDia + g2.getFontMetrics().getAscent());
+
+                // Linha horizontal fina sob cada coluna (estilo do mockup)
+                g2.setColor(Tema.BORDA);
+                g2.setStroke(new BasicStroke(1.0f));
+                g2.drawLine(xCol, yLinhaDia, xCol + wCol, yLinhaDia);
             }
 
-            // Divisórias verticais entre os dias
-            g2.setStroke(strokeSolido);
-            g2.setColor(Tema.LINHA_COLUNA);
-            for (int i = 0; i <= TOTAL_DIAS; i++) {
-                int x = (int) Math.round(Tema.LARGURA_COLUNA_HORA + i * larguraColuna);
-                g2.drawLine(x, 0, x, altura);
+            // Mensagem suave se o filtro não encontrar nenhum evento
+            if (eventos.isEmpty()) {
+                g2.setFont(Tema.fonteBase(13f));
+                g2.setColor(Tema.TEXTO_SECUNDARIO);
+                String vazio = "nenhum evento encontrado para este filtro.";
+                int vw = g2.getFontMetrics().stringWidth(vazio);
+                int centroY = (yLinhaDia + yTopoRodape) / 2;
+                g2.drawString(vazio, xInterno + (wInterno - vw) / 2, centroY);
             }
 
-            // Indicador sutil do horário atual (se estiver dentro de 07:00–22:00)
-            LocalTime agora = LocalTime.now();
-            int minutoAgora = agora.getHour() * 60 + agora.getMinute();
-            if (minutoAgora >= MINUTO_INICIO_GRADE && minutoAgora <= MINUTO_FIM_GRADE) {
-                int yAgora = minutoParaY(minutoAgora);
-                g2.setColor(Tema.LINHA_AGORA);
-                g2.setStroke(new BasicStroke(1.6f));
-                g2.drawLine(xHoje, yAgora, xHoje + wHoje, yAgora);
-                g2.fillOval(xHoje - 4, yAgora - 4, 8, 8);
-            }
+            // Rodapé integrado dentro do quadro (legenda de cores + opacidades)
+            desenharRodapeLegenda(g2, xInterno, yTopoRodape, wInterno);
         } finally {
             g2.dispose();
         }
     }
 
-    private record PosicaoSubColuna(int indiceSubColuna, int totalSubColunas) {
-    }
+    private void desenharRodapeLegenda(Graphics2D g2, int x, int y, int largura) {
+        // Linha divisória bem sutil acima do rodapé
+        g2.setColor(Tema.BORDA);
+        g2.setStroke(new BasicStroke(0.9f));
+        g2.drawLine(x, y, x + largura, y);
 
-    /**
-     * Cabeçalho fixo com os 7 dias da semana alinhados às colunas do quadro.
-     */
-    private class CabecalhoDiasPanel extends JPanel {
+        int yLinha1 = y + 16;
+        int quad = 12;
 
-        CabecalhoDiasPanel() {
-            setPreferredSize(new Dimension(1120, Tema.ALTURA_CABECALHO));
-            setBackground(Tema.FUNDO_CABECALHO);
-            setOpaque(true);
-        }
+        g2.setFont(Tema.fonteBase(11.5f));
+        FontMetrics fm = g2.getFontMetrics();
 
-        @Override
-        protected void paintComponent(Graphics g) {
-            super.paintComponent(g);
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB);
+        // Esquerda: legenda de tipos (cores)
+        int cx = x;
+        cx = desenharItemLegenda(g2, fm, cx, yLinha1, quad, Reuniao.COR_BASE, 1.0f, "reunião") + 16;
+        cx = desenharItemLegenda(g2, fm, cx, yLinha1, quad, Tarefa.COR_BASE, 1.0f, "tarefa") + 16;
+        desenharItemLegenda(g2, fm, cx, yLinha1, quad, Lembrete.COR_BASE, 1.0f, "lembrete");
 
-                int largura = getWidth();
-                int altura = getHeight();
-                int larguraGrade = Math.max(1, largura - Tema.LARGURA_COLUNA_HORA);
-                double larguraColuna = (double) larguraGrade / TOTAL_DIAS;
-
-                // Rótulo "Hora" no canto superior esquerdo
-                g2.setFont(Tema.fonteBase(11f));
-                g2.setColor(Tema.TEXTO_SECUNDARIO);
-                FontMetrics fmGutter = g2.getFontMetrics();
-                String rotuloHora = "Hora";
-                g2.drawString(rotuloHora,
-                        (Tema.LARGURA_COLUNA_HORA - fmGutter.stringWidth(rotuloHora)) / 2,
-                        (altura + fmGutter.getAscent()) / 2 - 2);
-
-                DiaSemana[] dias = DiaSemana.values();
-                for (int i = 0; i < TOTAL_DIAS; i++) {
-                    DiaSemana dia = dias[i];
-                    int x = (int) Math.round(Tema.LARGURA_COLUNA_HORA + i * larguraColuna);
-                    int w = (int) Math.round(larguraColuna);
-                    boolean ehHoje = dia == diaAtual;
-
-                    if (ehHoje) {
-                        g2.setColor(Tema.FUNDO_DIA_ATUAL_CABECALHO);
-                        g2.fillRect(x, 0, w, altura);
-                        g2.setColor(Tema.DESTAQUE_PRIMARIO);
-                        g2.fillRect(x, altura - 3, w, 3);
-                    }
-
-                    // Nome completo ou abreviação conforme largura disponível
-                    g2.setFont(ehHoje ? Tema.fonteNegrito(13f) : Tema.fonteNegrito(12.5f));
-                    FontMetrics fm = g2.getFontMetrics();
-                    String textoDia = larguraColuna >= 115 ? dia.getNome() : dia.getAbreviacao();
-                    g2.setColor(ehHoje ? Tema.DESTAQUE_PRIMARIO : Tema.TEXTO_PRINCIPAL);
-                    int textoX = x + (w - fm.stringWidth(textoDia)) / 2;
-                    int textoY = (altura + fm.getAscent()) / 2 - 2;
-                    g2.drawString(textoDia, textoX, textoY);
-
-                    // Divisória vertical
-                    g2.setColor(Tema.LINHA_COLUNA);
-                    g2.drawLine(x, 0, x, altura);
-                }
-
-                // Borda inferior do cabeçalho
-                g2.setColor(Tema.BORDA_SUTIL);
-                g2.drawLine(0, altura - 1, largura, altura - 1);
-            } finally {
-                g2.dispose();
+        // Direita: legenda de importância (transparência)
+        Importancia[] ordem = {Importancia.URGENTE, Importancia.ALTA, Importancia.MEDIA, Importancia.BAIXA};
+        int larguraDireita = 0;
+        for (int i = 0; i < ordem.length; i++) {
+            larguraDireita += quad + 6 + fm.stringWidth(ordem[i].getRotulo().toLowerCase());
+            if (i < ordem.length - 1) {
+                larguraDireita += 14;
             }
         }
+        int rx = x + largura - larguraDireita;
+        if (rx > x + 280) {
+            for (Importancia imp : ordem) {
+                rx = desenharItemLegenda(g2, fm, rx, yLinha1, quad,
+                        Reuniao.COR_BASE, imp.getAlpha(), imp.getRotulo().toLowerCase()) + 14;
+            }
+        }
+
+        // Linha inferior explicativa
+        g2.setFont(Tema.fonteBase(11f));
+        g2.setColor(Tema.TEXTO_SECUNDARIO);
+        g2.drawString("cor = tipo · transparência = importância · altura = duração",
+                x, yLinha1 + quad + 19);
+    }
+
+    private int desenharItemLegenda(Graphics2D g2, FontMetrics fm, int x, int y, int quad,
+                                    Color cor, float alpha, String rotulo) {
+        Composite anterior = g2.getComposite();
+        RoundRectangle2D.Float box = new RoundRectangle2D.Float(x, y, quad, quad, 3, 3);
+
+        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+        g2.setColor(cor);
+        g2.fill(box);
+
+        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.min(0.85f, alpha + 0.30f)));
+        g2.setColor(cor.darker());
+        g2.setStroke(new BasicStroke(1.0f));
+        g2.draw(box);
+
+        g2.setComposite(anterior);
+        g2.setColor(Tema.TEXTO_SECUNDARIO);
+        g2.drawString(rotulo, x + quad + 6, y + quad - 1);
+
+        return x + quad + 6 + fm.stringWidth(rotulo);
+    }
+
+    private String formatarContador() {
+        int exibidos = eventos.size();
+        if (exibidos == totalCadastrados) {
+            return totalCadastrados == 1 ? "1 evento" : totalCadastrados + " eventos";
+        }
+        return exibidos + " de " + totalCadastrados + " eventos";
     }
 }

@@ -2,12 +2,10 @@ package br.com.tabula.model;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Stroke;
-import java.awt.geom.Arc2D;
 import java.time.LocalTime;
 
 /**
@@ -15,7 +13,7 @@ import java.time.LocalTime;
  */
 public class Lembrete extends Evento {
 
-    public static final Color COR_BASE = new Color(0xF5, 0x9E, 0x0B);
+    public static final Color COR_BASE = new Color(0xF2, 0xC9, 0x6B);
 
     private int notificarAntes;
 
@@ -54,21 +52,20 @@ public class Lembrete extends Evento {
 
     @Override
     public String getBadge() {
-        return "LEMBRETE";
+        return "lembrete";
     }
 
     @Override
     public String getResumoEspecifico() {
         return notificarAntes == 0
                 ? "Avisar no horário"
-                : "Avisar " + notificarAntes + " min antes";
+                : "Avisar " + notificarAntes + "m antes";
     }
 
     @Override
     public void desenharCartao(Graphics2D g2, Rectangle area, boolean hover) {
-        // Borda tracejada para distinguir lembretes visualmente
         Stroke bordaTracejada = new BasicStroke(
-                hover ? 2.0f : 1.4f,
+                hover ? 1.8f : 1.2f,
                 BasicStroke.CAP_ROUND,
                 BasicStroke.JOIN_ROUND,
                 1.0f,
@@ -76,67 +73,35 @@ public class Lembrete extends Evento {
                 0.0f);
         desenharFundoPadrao(g2, area, hover, bordaTracejada);
 
-        Color corPrincipal = getCorTextoPrincipal();
-        Color corSecundaria = getCorTextoSecundario();
-
-        int xTexto = area.x + PADDING_X + 3;
-        int larguraUtil = area.width - (PADDING_X * 2) - 4;
+        int xTexto = area.x + PADDING_X;
+        int larguraUtil = area.width - (PADDING_X * 2);
         int yAtual = area.y + PADDING_Y;
 
-        boolean compacto = area.height < 42;
-        boolean mostraBadge = area.width >= 120 && area.height >= 48;
-
-        // Ícone vetorial de sino
-        int iconeTam = 11;
-        desenharIconeSino(g2, xTexto, yAtual + 2, iconeTam, corPrincipal);
-
-        int espacoBadge = 0;
-        if (mostraBadge) {
-            desenharBadge(g2, area.x + area.width - 8, yAtual, getBadge(), corPrincipal);
-            espacoBadge = 68;
-        }
-
-        // Título
-        Font fonteTitulo = g2.getFont().deriveFont(Font.BOLD, compacto ? 11.5f : 12.5f);
-        g2.setFont(fonteTitulo);
+        // Título em negrito
+        g2.setFont(derivarNegrito(g2, 12.5f));
         FontMetrics fmTitulo = g2.getFontMetrics();
-        g2.setColor(corPrincipal);
-        int tituloX = xTexto + iconeTam + 5;
-        int tituloMaxW = Math.max(20, larguraUtil - iconeTam - 5 - espacoBadge);
-        g2.drawString(truncarTexto(fmTitulo, getTitulo(), tituloMaxW),
-                tituloX, yAtual + fmTitulo.getAscent());
+        g2.setColor(getCorTextoPrincipal());
+        g2.drawString(truncarTexto(fmTitulo, getTitulo(), larguraUtil),
+                xTexto, yAtual + fmTitulo.getAscent());
+        yAtual += fmTitulo.getHeight() + 2;
 
-        yAtual += fmTitulo.getHeight() + 1;
-
-        // Horário
-        if (yAtual + 12 <= area.y + area.height - 3) {
-            Font fonteMeta = g2.getFont().deriveFont(Font.PLAIN, 10.5f);
-            g2.setFont(fonteMeta);
+        // Duração compacta + hora de início
+        if (yAtual + 12 <= area.y + area.height - 4) {
+            g2.setFont(derivarRegular(g2, 11f));
             FontMetrics fmMeta = g2.getFontMetrics();
-            g2.setColor(corSecundaria);
-            g2.drawString(truncarTexto(fmMeta, getHorarioFormatado(), larguraUtil),
+            g2.setColor(getCorTextoSecundario());
+            g2.drawString(truncarTexto(fmMeta, getSubtituloCompacto(), larguraUtil),
                     xTexto, yAtual + fmMeta.getAscent());
-            yAtual += fmMeta.getHeight() + 2;
+            yAtual += fmMeta.getHeight() + 4;
         }
 
-        // Aviso prévio
-        if (yAtual + 12 <= area.y + area.height - 4) {
-            Font fonteDetalhe = g2.getFont().deriveFont(Font.PLAIN, 10.5f);
-            g2.setFont(fonteDetalhe);
+        // Aviso prévio se houver espaço
+        if (yAtual + 12 <= area.y + area.height - 6) {
+            g2.setFont(derivarRegular(g2, 10.5f));
             FontMetrics fmDetalhe = g2.getFontMetrics();
-            g2.setColor(corSecundaria);
-            g2.drawString(truncarTexto(fmDetalhe, getResumoEspecifico(), larguraUtil),
+            g2.setColor(getCorTextoSecundario());
+            g2.drawString(truncarTexto(fmDetalhe, getResumoEspecifico().toLowerCase(), larguraUtil),
                     xTexto, yAtual + fmDetalhe.getAscent());
         }
-    }
-
-    private void desenharIconeSino(Graphics2D g2, int x, int y, int tam, Color cor) {
-        g2.setColor(cor);
-        // Cúpula do sino
-        g2.fill(new Arc2D.Float(x + 1, y + 1, tam - 2, tam - 2, 0, 180, Arc2D.CHORD));
-        g2.fillRect(x + 1, y + tam / 2, tam - 2, 3);
-        // Base e badalo
-        g2.fillRect(x, y + tam - 3, tam, 2);
-        g2.fillOval(x + tam / 2 - 1, y + tam - 1, 3, 2);
     }
 }

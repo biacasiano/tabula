@@ -9,7 +9,6 @@ import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
-import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.geom.RoundRectangle2D;
 import java.time.LocalTime;
@@ -23,10 +22,11 @@ import java.util.Objects;
 public abstract class Evento {
 
     public static final int DURACAO_MINIMA_MINUTOS = 15;
-    protected static final int RAIO_BORDA = 12;
+    protected static final int RAIO_BORDA = 8;
     protected static final int PADDING_X = 10;
-    protected static final int PADDING_Y = 6;
-    private static final Color FUNDO_QUADRO_REF = new Color(0xFA, 0xFA, 0xF7);
+    protected static final int PADDING_Y = 8;
+    protected static final Color TINTA_PRINCIPAL = new Color(0x1D, 0x1A, 0x15);
+    protected static final Color TINTA_SECUNDARIA = new Color(0x3B, 0x36, 0x2E);
     private static final DateTimeFormatter HORA_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
     private int id;
@@ -65,26 +65,26 @@ public abstract class Evento {
     public abstract TipoEvento getTipo();
 
     /**
-     * Texto curto exibido como badge no cartão.
+     * Texto curto exibido como identificador do tipo.
      */
     public abstract String getBadge();
 
     /**
-     * Resumo legível do atributo específico da subclasse (exibido em tooltips).
+     * Resumo legível do atributo específico da subclasse (exibido em tooltips e cartões).
      */
     public abstract String getResumoEspecifico();
 
     /**
      * Renderiza o cartão visual do evento na área informada.
-     * Cada subclasse define seu próprio visual (cor, ícone, badge, borda e detalhes).
+     * Cada subclasse define sua cor, borda e detalhes específicos.
      */
     public abstract void desenharCartao(Graphics2D g2, Rectangle area, boolean hover);
 
     // --- Helpers de desenho compartilhados pelas subclasses ---
 
     /**
-     * Desenha o corpo do cartão com cantos arredondados, sombra suave, barra lateral
-     * de destaque e opacidade proporcional à {@link Importancia}.
+     * Desenha o corpo minimalista do cartão: cantos arredondados, preenchimento com
+     * opacidade proporcional à {@link Importancia} e borda fina no mesmo matiz.
      */
     protected void desenharFundoPadrao(Graphics2D g2, Rectangle area, boolean hover, Stroke bordaStroke) {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -98,33 +98,20 @@ public abstract class Evento {
         int w = Math.max(1, area.width - 1);
         int h = Math.max(1, area.height - 1);
 
-        RoundRectangle2D.Float forma = new RoundRectangle2D.Float(x, y, w, h, RAIO_BORDA, RAIO_BORDA);
+        RoundRectangle2D.Float forma = new RoundRectangle2D.Float(x + 0.5f, y + 0.5f, w - 1f, h - 1f, RAIO_BORDA, RAIO_BORDA);
         Composite originalComposite = g2.getComposite();
-        Shape originalClip = g2.getClip();
+        Stroke originalStroke = g2.getStroke();
 
-        // Sombra sutil sob o cartão
-        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, hover ? 0.14f : 0.08f));
-        g2.setColor(Color.BLACK);
-        g2.fill(new RoundRectangle2D.Float(x + 1, y + 2, w, h, RAIO_BORDA, RAIO_BORDA));
-
-        // Preenchimento com alpha da importância
+        // Preenchimento translúcido/sólido conforme a importância
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
         g2.setColor(corBase);
         g2.fill(forma);
 
-        // Faixa lateral esquerda ligeiramente mais saturada para nitidez
-        g2.clip(forma);
-        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.min(1.0f, alpha + 0.25f)));
-        g2.setColor(corBase.darker());
-        g2.fillRect(x, y, 4, h);
-        g2.setClip(originalClip);
-
-        // Borda arredondada (realçada no hover)
-        float bordaAlpha = hover ? 0.95f : Math.min(0.85f, alpha + 0.25f);
+        // Borda fina editorial (realçada no hover)
+        float bordaAlpha = hover ? 0.95f : Math.min(0.85f, alpha + 0.30f);
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, bordaAlpha));
-        g2.setColor(hover ? corBase.darker().darker() : corBase.darker());
-        Stroke originalStroke = g2.getStroke();
-        g2.setStroke(bordaStroke != null ? bordaStroke : new BasicStroke(hover ? 2.0f : 1.2f));
+        g2.setColor(hover ? TINTA_PRINCIPAL : corBase.darker());
+        g2.setStroke(bordaStroke != null ? bordaStroke : new BasicStroke(hover ? 1.8f : 1.1f));
         g2.draw(forma);
 
         g2.setStroke(originalStroke);
@@ -132,54 +119,17 @@ public abstract class Evento {
     }
 
     /**
-     * Escolhe automaticamente cor de texto de alto contraste (claro ou escuro)
-     * com base na luminância da cor do cartão composta sobre o fundo do quadro branco.
+     * Cor principal do texto sobre o cartão (tinta escura editorial para alto contraste).
      */
     protected Color getCorTextoPrincipal() {
-        Color composta = comporSobreFundo(getCorBase(), importancia.getAlpha());
-        double luminancia = (0.299 * composta.getRed()
-                + 0.587 * composta.getGreen()
-                + 0.114 * composta.getBlue()) / 255.0;
-        return luminancia < 0.56 ? Color.WHITE : new Color(0x1E, 0x29, 0x3B);
+        return TINTA_PRINCIPAL;
     }
 
     /**
-     * Cor secundária para horário e metadados, mantendo boa legibilidade.
+     * Cor secundária para duração, horário e metadados.
      */
     protected Color getCorTextoSecundario() {
-        Color principal = getCorTextoPrincipal();
-        return principal.equals(Color.WHITE)
-                ? new Color(255, 255, 255, 225)
-                : new Color(0x33, 0x41, 0x55);
-    }
-
-    private Color comporSobreFundo(Color cor, float alpha) {
-        int r = Math.round(cor.getRed() * alpha + FUNDO_QUADRO_REF.getRed() * (1f - alpha));
-        int g = Math.round(cor.getGreen() * alpha + FUNDO_QUADRO_REF.getGreen() * (1f - alpha));
-        int b = Math.round(cor.getBlue() * alpha + FUNDO_QUADRO_REF.getBlue() * (1f - alpha));
-        return new Color(r, g, b);
-    }
-
-    /**
-     * Desenha uma pílula de badge no canto superior direito do cartão.
-     */
-    protected void desenharBadge(Graphics2D g2, int direitaX, int topoY, String texto, Color corTexto) {
-        Font fonteBadge = g2.getFont().deriveFont(Font.BOLD, 9.5f);
-        g2.setFont(fonteBadge);
-        FontMetrics fm = g2.getFontMetrics();
-        int textW = fm.stringWidth(texto);
-        int pillW = textW + 10;
-        int pillH = 15;
-        int pillX = direitaX - pillW;
-
-        Composite original = g2.getComposite();
-        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.18f));
-        g2.setColor(corTexto.equals(Color.WHITE) ? Color.BLACK : Color.WHITE);
-        g2.fill(new RoundRectangle2D.Float(pillX, topoY, pillW, pillH, 8, 8));
-        g2.setComposite(original);
-
-        g2.setColor(corTexto);
-        g2.drawString(texto, pillX + 5, topoY + fm.getAscent() + 2);
+        return TINTA_SECUNDARIA;
     }
 
     /**
@@ -286,6 +236,21 @@ public abstract class Evento {
     }
 
     /**
+     * Retorna a duração em formato compacto, ex: "30m", "1h", "1h30", "2h".
+     */
+    public String getDuracaoCompacta() {
+        int horas = duracaoMinutos / 60;
+        int minutos = duracaoMinutos % 60;
+        if (horas == 0) {
+            return minutos + "m";
+        }
+        if (minutos == 0) {
+            return horas + "h";
+        }
+        return String.format("%dh%02d", horas, minutos);
+    }
+
+    /**
      * Retorna o intervalo formatado, por exemplo "09:00 – 10:30".
      */
     public String getHorarioFormatado() {
@@ -294,5 +259,20 @@ public abstract class Evento {
                 ? "24:00"
                 : LocalTime.of(fimMin / 60, fimMin % 60).format(HORA_FMT);
         return horaInicio.format(HORA_FMT) + " – " + fimTexto;
+    }
+
+    /**
+     * Linha compacta de duração e horário exibida nos cartões, ex: "1h30 · 10:00".
+     */
+    protected String getSubtituloCompacto() {
+        return getDuracaoCompacta() + " · " + horaInicio.format(HORA_FMT);
+    }
+
+    protected Font derivarNegrito(Graphics2D g2, float tamanho) {
+        return g2.getFont().deriveFont(Font.BOLD, tamanho);
+    }
+
+    protected Font derivarRegular(Graphics2D g2, float tamanho) {
+        return g2.getFont().deriveFont(Font.PLAIN, tamanho);
     }
 }

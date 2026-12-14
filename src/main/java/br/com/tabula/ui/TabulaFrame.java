@@ -14,26 +14,26 @@ import javax.swing.JFrame;
 import javax.swing.JScrollPane;
 
 /**
- * Janela principal do Tabula: reúne a barra de ferramentas e o quadro semanal rolável.
+ * Janela principal do Tabula: reúne o cabeçalho editorial e o quadro semanal rolável.
  */
 public class TabulaFrame extends JFrame {
 
     private final AgendaService service;
-    private final BarraFerramentas barraFerramentas;
     private final QuadroSemanalPanel quadroPanel;
 
     private FiltroEventos filtroAtual = FiltroEventos.TODOS;
 
     public TabulaFrame(AgendaService service) {
-        super("Tabula — Agenda Semanal");
+        super("tabula — sua agenda como um quadro branco");
         this.service = Objects.requireNonNull(service, "AgendaService é obrigatório.");
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLayout(new BorderLayout());
+        getContentPane().setBackground(Tema.FUNDO_PAPEL);
         setMinimumSize(new Dimension(960, 600));
-        setSize(1280, 800);
+        setSize(1240, 780);
 
-        barraFerramentas = new BarraFerramentas(
+        BarraFerramentas barraFerramentas = new BarraFerramentas(
                 () -> abrirDialogoNovoEvento(null, null),
                 this::aplicarFiltro
         );
@@ -45,10 +45,10 @@ public class TabulaFrame extends JFrame {
         );
 
         JScrollPane scrollPane = new JScrollPane(quadroPanel);
-        scrollPane.setColumnHeaderView(quadroPanel.getCabecalhoPanel());
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
         scrollPane.getVerticalScrollBar().setUnitIncrement(24);
-        scrollPane.getViewport().setBackground(Tema.FUNDO_QUADRO);
+        scrollPane.getViewport().setBackground(Tema.FUNDO_PAPEL);
+        scrollPane.setBackground(Tema.FUNDO_PAPEL);
         add(scrollPane, BorderLayout.CENTER);
 
         service.adicionarListener(this::atualizarQuadro);
@@ -64,8 +64,7 @@ public class TabulaFrame extends JFrame {
 
     private void atualizarQuadro() {
         List<Evento> filtrados = service.listar(filtroAtual);
-        quadroPanel.setEventos(filtrados);
-        barraFerramentas.atualizarContador(filtrados.size(), service.contarTotal());
+        quadroPanel.setEventos(filtrados, service.contarTotal());
     }
 
     private void abrirDialogoNovoEvento(DiaSemana diaPadrao, LocalTime horaPadrao) {

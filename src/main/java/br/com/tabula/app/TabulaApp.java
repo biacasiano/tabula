@@ -4,9 +4,8 @@ import br.com.tabula.service.AgendaService;
 import br.com.tabula.service.DadosIniciais;
 import br.com.tabula.service.EventoRepositoryMemoria;
 import br.com.tabula.ui.TabulaFrame;
-import com.formdev.flatlaf.FlatLaf;
+import br.com.tabula.ui.Tema;
 import com.formdev.flatlaf.FlatLightLaf;
-import com.formdev.flatlaf.fonts.inter.FlatInterFont;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
@@ -32,18 +31,21 @@ public final class TabulaApp {
 
     private static void configurarVisual() {
         try {
-            FlatInterFont.install();
-            FlatLaf.setPreferredFontFamily(FlatInterFont.FAMILY);
-            FlatLaf.setPreferredLightFontFamily(FlatInterFont.FAMILY_LIGHT);
-            FlatLaf.setPreferredSemiboldFontFamily(FlatInterFont.FAMILY_SEMIBOLD);
-
             FlatLightLaf.setup();
-            UIManager.put("Component.arc", 10);
-            UIManager.put("Button.arc", 10);
-            UIManager.put("TextComponent.arc", 8);
+            UIManager.put("defaultFont", Tema.fonteBase(12.5f));
+            UIManager.put("Panel.background", Tema.FUNDO_PAPEL);
+            UIManager.put("OptionPane.background", Tema.FUNDO_PAPEL);
+            UIManager.put("Component.arc", 8);
+            UIManager.put("Button.arc", 8);
+            UIManager.put("TextComponent.arc", 6);
+            UIManager.put("Component.borderColor", Tema.BORDA);
+            UIManager.put("Component.focusedBorderColor", Tema.TEXTO_PRINCIPAL);
+            UIManager.put("Component.focusColor", Tema.BORDA);
             UIManager.put("ScrollBar.width", 10);
             UIManager.put("ScrollBar.thumbArc", 999);
             UIManager.put("ScrollBar.showButtons", false);
+            UIManager.put("ScrollBar.thumb", Tema.BORDA);
+            UIManager.put("ScrollBar.track", Tema.FUNDO_PAPEL);
         } catch (Exception ex) {
             System.err.println("Aviso: não foi possível inicializar FlatLaf, usando Look and Feel padrão: " + ex.getMessage());
         }

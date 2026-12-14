@@ -1,75 +1,71 @@
-# Tabula — Agenda Semanal Visual
+# tabula — sua agenda como um quadro branco
 
-**Tabula** é uma aplicação desktop desenvolvida em **Java 17**, **Swing** e **FlatLaf** (tema claro moderno com fonte Inter) que simula um **quadro branco semanal**. Cada compromisso é exibido como um cartão visual posicionado no dia e horário correspondentes, com **altura proporcional à duração**, **cor definida pelo tipo do evento** e **opacidade (transparência) controlada pelo nível de importância**.
+**Tabula** é uma aplicação desktop desenvolvida em **Java 17**, **Swing** e **FlatLaf** que transforma a sua semana em um **quadro branco visual**. Em vez de um calendário denso e cheio de linhas, você enxerga os 7 dias da semana de uma só vez: cada compromisso é um cartão cuja **altura mostra a duração**, a **cor mostra o tipo** e a **transparência mostra a importância**.
 
 ---
 
-## Visão Geral e Conceito Visual
+## Visão Geral e Identidade Visual
 
-- **Quadro branco semanal:** grade limpa em tom off-white (`#FAFAF7`) dividida nos 7 dias da semana (**Segunda-feira a Domingo**) com cabeçalho fixo, destaque para o dia atual e eixo vertical de horários (**07:00 às 22:00**, na escala de 60 px por hora).
-- **Altura proporcional:** a altura vertical de cada cartão corresponde diretamente à duração do evento em minutos.
+- **Visual editorial minimalista:** paleta quente em tons de papel (`#F6EFE1`, `#EFE6D5`, `#E8DDC8`, `#D3C7AE`, `#655F52`, `#1D1A15`) com tipografia monoespaçada (`Courier Prime`, com fallback automático para `Courier New` / `Monospaced`).
+- **Quadro semanal (`seg` a `dom`):** os 7 dias da semana exibidos lado a lado com destaque sutil para o dia atual e cartões empilhados em ordem de horário.
+- **Altura proporcional:** cada cartão tem altura proporcional à sua duração (`30m`, `45m`, `1h`, `1h30`, `2h`...).
 - **Cor por tipo de evento:**
-  - **Reunião** — Azul (`#3B82F6`), ícone vetorial de câmera, badge `REUNIÃO` e exibição do local ou link.
-  - **Tarefa** — Verde (`#10B981`), checkbox vetorial, badge `TAREFA` / `CONCLUÍDA` e título riscado quando marcada como concluída.
-  - **Lembrete** — Âmbar (`#F59E0B`), borda tracejada, ícone vetorial de sino, badge `LEMBRETE` e aviso de antecedência.
-- **Transparência por importância:** quanto maior a importância, mais sólido/opaco é o cartão; quanto menor, mais translúcido (`BAIXA`: 35%, `MEDIA`: 55%, `ALTA`: 78%, `URGENTE`: 100%). A cor do texto é ajustada automaticamente com base na luminância composta para preservar a legibilidade em qualquer nível de transparência.
+  - **Reunião** — Azul (`#6AA1EE`), exibe duração, horário e local/link.
+  - **Tarefa** — Verde (`#72C887`), com checkbox vetorial e título riscado quando concluída.
+  - **Lembrete** — Amarelo (`#F2C96B`), borda tracejada e indicação de aviso prévio (`15m antes`).
+- **Transparência por importância:** quanto mais importante o evento, mais sólido/opaco é o cartão (`BAIXA`: 35%, `MEDIA`: 55%, `ALTA`: 78%, `URGENTE`: 100%).
+- **Legenda integrada no quadro:** rodapé do quadro mostra as cores por tipo e os níveis de opacidade por importância.
 
 ---
 
 ## Funcionalidades
 
 - **CRUD completo de eventos:**
-  - **Criar:** clique no botão **+ Novo Evento** na barra superior ou dê um **duplo-clique** em qualquer horário livre do quadro (o dia e o horário já vêm pré-preenchidos).
-  - **Editar:** clique diretamente sobre qualquer cartão no quadro para abrir a janela de edição com todos os campos preenchidos.
-  - **Remover:** na própria janela de edição do evento, clique em **Remover** (com confirmação antes de excluir).
-- **Formulário dinâmico por tipo:** ao escolher **Reunião**, **Tarefa** ou **Lembrete**, o diálogo alterna automaticamente o campo específico da subclasse (`Local / Link`, checkbox `Concluída` ou `Notificar antes em minutos`).
-- **Filtros em tempo real:** ComboBoxes na barra superior permitem filtrar simultaneamente por **Tipo** (`Todos`, `Reunião`, `Tarefa`, `Lembrete`) e por **Importância** (`Todas`, `Baixa`, `Média`, `Alta`, `Urgente`), além de um botão **Limpar** e contador dinâmico de eventos exibidos.
-- **Tratamento de sobreposição:** eventos no mesmo dia e em horários conflitantes são organizados automaticamente lado a lado em subcolunas proporcionais.
-- **Tooltips informativos e dados iniciais:** passar o mouse sobre um cartão destaca a borda e exibe detalhes completos; ao iniciar, o programa carrega **6 eventos variados de exemplo** para demonstrar cores, tamanhos e transparências.
+  - **Criar:** clique no botão **+ novo evento** no topo direito ou dê um **duplo-clique** na coluna de qualquer dia.
+  - **Editar:** clique diretamente sobre qualquer cartão para abrir o formulário preenchido.
+  - **Remover:** na própria janela de edição do evento, clique em **remover** (com janela de confirmação).
+- **Formulário dinâmico por subclasse:** ao escolher **Reunião**, **Tarefa** ou **Lembrete**, o campo específico muda automaticamente (`local / link`, checkbox `concluída` ou `notificar antes em minutos`).
+- **Filtros em tempo real:** filtre instantaneamente por **Tipo** (`todos`, `reunião`, `tarefa`, `lembrete`) e por **Importância** (`todas`, `baixa`, `média`, `alta`, `urgente`), com botão **limpar** e contador dinâmico.
+- **Tooltips e dados iniciais:** passar o mouse sobre um cartão destaca a borda e mostra todos os detalhes; ao abrir o programa, **6 eventos variados de exemplo** já são carregados automaticamente.
 
 ---
 
 ## Aspectos Técnicos de P.O.O. (Programação Orientada a Objetos)
 
-O projeto foi estruturado de forma modular para aplicar na prática os pilares e boas práticas de Orientação a Objetos em Java:
+O projeto foi organizado em pacotes limpos (`app`, `model`, `service`, `ui`) para aplicar de forma clara os principais conceitos de Orientação a Objetos em Java:
 
 ### 1. Classes e Objetos
-Cada entidade do domínio e cada elemento da interface é modelado como uma classe com responsabilidade bem definida (`Evento`, `Reuniao`, `Tarefa`, `Lembrete`, `AgendaService`, `CartaoEvento`, `QuadroSemanalPanel`, `EventoDialog`). Em tempo de execução, cada compromisso cadastrado é instanciado como um objeto concreto armazenado no repositório em memória e associado a um objeto visual `CartaoEvento` no quadro.
+Cada conceito do domínio e da interface é modelado como uma classe com responsabilidade única (`Evento`, `Reuniao`, `Tarefa`, `Lembrete`, `AgendaService`, `CartaoEvento`, `QuadroSemanalPanel`, `EventoDialog`). Em execução, cada compromisso vira um objeto concreto armazenado no repositório e renderizado por um objeto `CartaoEvento`.
 
 ### 2. Abstração
-- **`Evento` (`br.com.tabula.model.Evento`):** classe abstrata que define o que todo compromisso tem em comum (`id`, `titulo`, `descricao`, `diaSemana`, `horaInicio`, `duracaoMinutos`, `importancia`) e impõe o contrato que toda subclasse deve implementar (`getCorBase()`, `getTipo()`, `getBadge()`, `getResumoEspecifico()` e `desenharCartao(...)`). Não é possível instanciar um `Evento` genérico diretamente.
-- **`EventoRepository` (`br.com.tabula.service.EventoRepository`):** interface que abstrai a camada de persistência (`salvar`, `atualizar`, `remover`, `buscarPorId`, `listarTodos`), desacoplando a lógica de negócio da implementação em memória (`EventoRepositoryMemoria`) e permitindo trocar futuramente por arquivo JSON ou banco de dados sem alterar o restante do sistema.
+- **`Evento` (`br.com.tabula.model.Evento`):** classe abstrata que reúne os atributos comuns de qualquer compromisso (`id`, `titulo`, `descricao`, `diaSemana`, `horaInicio`, `duracaoMinutos`, `importancia`) e define o contrato obrigatório para as subclasses (`getCorBase()`, `getTipo()`, `getBadge()`, `getResumoEspecifico()` e `desenharCartao(...)`).
+- **`EventoRepository` (`br.com.tabula.service.EventoRepository`):** interface que abstrai as operações CRUD (`salvar`, `atualizar`, `remover`, `buscarPorId`, `listarTodos`), desacoplando a lógica de negócio da implementação em memória (`EventoRepositoryMemoria`).
 
 ### 3. Encapsulamento
-- Todos os atributos de `Evento` e de suas subclasses são declarados como `private`, acessados apenas por getters e setters controlados.
-- Os setters e construtores protegem as invariantes do domínio: impedem títulos vazios/nulos, garantem duração mínima de 15 minutos, validam que o evento não ultrapasse `24:00` e impedem tempos negativos de aviso em `Lembrete`.
-- Detalhes internos de renderização (como cálculo de luminância para contraste, truncamento de texto e desenho de ícones vetoriais) ficam encapsulados como métodos `protected` ou `private`.
+- Todos os atributos de `Evento` e suas subclasses são `private`, acessados via getters e setters com validação de regras de negócio (título não vazio, duração mínima de 15 minutos, horário dentro do limite de `24:00` e aviso prévio não negativo).
+- Detalhes internos de renderização (bordas arredondadas, `AlphaComposite`, truncamento de texto e checkbox vetorial) permanecem protegidos (`protected` / `private`).
 
 ### 4. Herança
-- **Hierarquia de domínio:** `Reuniao`, `Tarefa` e `Lembrete` estendem (`extends`) a classe abstrata `Evento`, reutilizando todo o estado comum, validações e utilitários de desenho (`desenharFundoPadrao`, `desenharBadge`, `truncarTexto`) e acrescentando seus atributos específicos:
+- **Hierarquia de domínio:** `Reuniao`, `Tarefa` e `Lembrete` herdam (`extends`) de `Evento`, reutilizando validações, formatação de horário/duração e desenho base, e adicionando atributos exclusivos:
   - `Reuniao` → `linkOuLocal` (`String`)
   - `Tarefa` → `concluida` (`boolean`)
   - `Lembrete` → `notificarAntes` (`int`)
-- **Hierarquia de interface:** os componentes gráficos estendem classes do Swing (`TabulaFrame extends JFrame`, `QuadroSemanalPanel extends JPanel`, `BarraFerramentas extends JPanel`, `CartaoEvento extends JComponent`, `EventoDialog extends JDialog`).
+- **Hierarquia de interface:** os componentes gráficos herdam de classes do Swing (`TabulaFrame extends JFrame`, `QuadroSemanalPanel extends JPanel`, `BarraFerramentas extends JPanel`, `CartaoEvento extends JComponent`, `EventoDialog extends JDialog`).
 
 ### 5. Polimorfismo
-- **Polimorfismo de renderização:** o componente `CartaoEvento` conhece apenas a referência abstrata `Evento` e, em seu `paintComponent`, chama `evento.desenharCartao(g2, area, hover)`. Em tempo de execução (ligação dinâmica / *dynamic dispatch*), o Java executa a implementação específica de `Reuniao`, `Tarefa` ou `Lembrete` — cada uma desenhando sua cor, ícone vetorial, borda (sólida ou tracejada), badge e informações extras sem necessidade de `if/else` por tipo no componente de desenho.
-- **Polimorfismo em coleções e serviços:** `AgendaService`, `EventoRepository` e `QuadroSemanalPanel` manipulam `List<Evento>` de forma uniforme, independentemente da subclasse concreta de cada item.
-- **Polimorfismo funcional:** `FiltroEventos` implementa `Predicate<Evento>`, integrando-se diretamente à API de Streams (`stream().filter(criterio)`).
+- **Polimorfismo de desenho:** `CartaoEvento` recebe apenas uma referência abstrata `Evento` e chama `evento.desenharCartao(g2, area, hover)`. Em tempo de execução (*dynamic dispatch*), o Java executa o desenho específico de `Reuniao`, `Tarefa` ou `Lembrete` sem precisar de `if/else` por tipo.
+- **Polimorfismo em coleções e filtros:** `AgendaService`, `EventoRepository` e `QuadroSemanalPanel` manipulam `List<Evento>` de forma uniforme, e `FiltroEventos` implementa `Predicate<Evento>`.
 
 ### 6. Outros Conceitos e Padrões Pertinentes
-- **Enums ricos (com atributos e comportamento):**
-  - `Importancia` encapsula o rótulo amigável e o valor `float alpha` de opacidade de cada nível.
-  - `DiaSemana` mapeia os dias exibidos no quadro com abreviação e conversão a partir de `java.time.DayOfWeek`.
-  - `TipoEvento` centraliza os tipos suportados nos filtros e no formulário.
-- **Imutabilidade com Java `record`:** `FiltroEventos` e auxiliares internos de layout (`PosicaoSubColuna`, `ItemFiltro`, `IconePonto`) utilizam `record` (Java 17) para representar objetos de valor concisos e imutáveis.
-- **Template Method (Padrão de Projeto):** `Evento` fornece o esqueleto visual reutilizável (`desenharFundoPadrao`, `desenharBadge`, cálculo de contraste) enquanto cada subclasse especializa o conteúdo no método `desenharCartao`.
-- **Composição e Injeção de Dependência:** `TabulaFrame` recebe `AgendaService`, que por sua vez recebe `EventoRepository` no construtor, favorecendo baixo acoplamento e facilidade de teste.
-- **Observer / Listeners:** `AgendaService` mantém uma lista de listeners (`Runnable`) notificados sempre que um evento é adicionado, atualizado ou removido, mantendo o quadro e o contador sincronizados automaticamente.
+- **Enums ricos:** `Importancia` guarda o rótulo e o `float alpha` de opacidade; `DiaSemana` mapeia os 7 dias e a conversão a partir de `DayOfWeek`; `TipoEvento` centraliza os tipos.
+- **Imutabilidade com `record` (Java 17):** usado em `FiltroEventos` e auxiliares internos de UI.
+- **Template Method:** `Evento` fornece o esqueleto visual em `desenharFundoPadrao(...)`, enquanto cada subclasse especializa o conteúdo em `desenharCartao(...)`.
+- **Composição e Injeção de Dependência:** `TabulaFrame` recebe `AgendaService`, que recebe `EventoRepository` pelo construtor.
+- **Observer / Listeners:** `AgendaService` notifica automaticamente a interface sempre que um evento é criado, editado ou removido.
 
 ---
 
-## Arquitetura e Estrutura de Pacotes
+## Estrutura do Projeto
 
 ```text
 tabula/
@@ -77,58 +73,81 @@ tabula/
 ├── README.md
 └── src/main/java/br/com/tabula/
     ├── app/
-    │   └── TabulaApp.java                 # Ponto de entrada: configura FlatLaf + Inter e abre a janela
+    │   └── TabulaApp.java                 # Ponto de entrada (FlatLaf + tema creme)
     ├── model/
     │   ├── DiaSemana.java                 # Enum SEGUNDA..DOMINGO
-    │   ├── Importancia.java               # Enum BAIXA/MEDIA/ALTA/URGENTE com nível de opacidade (alpha)
+    │   ├── Importancia.java               # Enum BAIXA/MEDIA/ALTA/URGENTE + alpha
     │   ├── TipoEvento.java                # Enum REUNIAO/TAREFA/LEMBRETE
-    │   ├── Evento.java                    # Classe abstrata base + contrato polimórfico de desenho
-    │   ├── Reuniao.java                   # Subclasse de Evento (+ linkOuLocal)
-    │   ├── Tarefa.java                    # Subclasse de Evento (+ concluida)
-    │   └── Lembrete.java                  # Subclasse de Evento (+ notificarAntes)
+    │   ├── Evento.java                    # Classe abstrata base + desenho polimórfico
+    │   ├── Reuniao.java                   # Subclasse (+ linkOuLocal)
+    │   ├── Tarefa.java                    # Subclasse (+ concluida)
+    │   └── Lembrete.java                  # Subclasse (+ notificarAntes)
     ├── service/
     │   ├── EventoRepository.java          # Interface CRUD
-    │   ├── EventoRepositoryMemoria.java   # Implementação em memória com IDs auto-incrementais
-    │   ├── FiltroEventos.java             # Record Predicate<Evento> para filtros dinâmicos
-    │   ├── AgendaService.java             # Regras de CRUD, ordenação, filtros e notificação à UI
-    │   └── DadosIniciais.java             # Carga inicial de 6 eventos de demonstração
+    │   ├── EventoRepositoryMemoria.java   # Implementação em memória
+    │   ├── FiltroEventos.java             # Record Predicate<Evento>
+    │   ├── AgendaService.java             # CRUD, filtros e notificação à UI
+    │   └── DadosIniciais.java             # 6 eventos iniciais de exemplo
     └── ui/
-        ├── Tema.java                      # Paleta de cores, fontes e constantes da grade
-        ├── CartaoEvento.java              # JComponent que delega o desenho ao Evento (polimorfismo)
-        ├── QuadroSemanalPanel.java        # Grade 7 dias × 07:00–22:00 com cabeçalho fixo e subcolunas
-        ├── BarraFerramentas.java          # Toolbar com "+ Novo Evento", filtros e legenda
-        ├── EventoDialog.java              # Diálogo modal de criação, edição e remoção
-        └── TabulaFrame.java               # Janela principal da aplicação
+        ├── Tema.java                      # Paleta, tipografia monoespaçada e logo vetorial
+        ├── CartaoEvento.java              # Componente visual que delega ao Evento
+        ├── QuadroSemanalPanel.java        # Quadro semanal (seg–dom) + legenda integrada
+        ├── BarraFerramentas.java          # Cabeçalho, filtros e botão "+ novo evento"
+        ├── EventoDialog.java              # Diálogo modal de criar, editar e remover
+        └── TabulaFrame.java               # Janela principal
 ```
 
 ---
 
-## Tecnologias Utilizadas
+## Passo a Passo: Como Instalar e Rodar na sua Máquina
 
-- **Java 17+** (`java.time`, `record`, `switch` expressions, pattern matching para `instanceof`)
-- **Apache Maven** (gerenciamento de dependências e build)
-- **Java Swing / Java2D** (`Graphics2D`, `AlphaComposite`, formas vetoriais e anti-aliasing)
-- **FlatLaf 3.5.4** + **FlatLaf Inter Font 4.0** (tema claro moderno)
+### Passo 1 — Instalar o Java 17 (ou superior)
+1. Verifique se você já tem o Java instalado abrindo o **PowerShell / Terminal** e rodando:
+   ```bash
+   java -version
+   ```
+2. Se não tiver (ou for menor que 17), baixe em **https://adoptium.net/** (escolha **JDK 17** ou **JDK 21**) e siga o instalador padrão.
 
----
+### Passo 2 — Instalar o Maven
+1. Verifique se o Maven já está instalado:
+   ```bash
+   mvn -version
+   ```
+2. Se não estiver, instale de acordo com o seu sistema:
+   - **Windows (mais rápido):** abra o PowerShell e rode:
+     ```powershell
+     winget install Apache.Maven
+     ```
+     Depois **feche e abra novamente** o PowerShell.
+   - **Linux (Ubuntu / Debian):**
+     ```bash
+     sudo apt update && sudo apt install maven
+     ```
+   - **macOS (Homebrew):**
+     ```bash
+     brew install maven
+     ```
 
-## Como Executar
+### Passo 3 — Baixar o projeto
+- **Com Git:**
+  ```bash
+  git clone https://github.com/biacasiano/tabula.git
+  cd tabula
+  ```
+- **Ou sem Git:** clique no botão verde **Code → Download ZIP** nesta página, extraia o arquivo `.zip` em uma pasta do seu computador e entre na pasta `tabula` (onde está o arquivo `pom.xml`).
 
-### Pré-requisitos
-- **JDK 17** ou superior
-- **Apache Maven 3.8+**
+### Passo 4 — Executar o Tabula
+1. Abra o terminal **dentro da pasta `tabula`** *(no Windows: abra a pasta `tabula` no Explorador de Arquivos, clique com o botão direito em um espaço vazio e escolha **Abrir no Terminal**)*.
+2. Execute:
+   ```bash
+   mvn compile exec:java
+   ```
+Na primeira execução, o Maven baixa automaticamente o **FlatLaf** e abre a janela do **Tabula**.
 
-### Rodando direto com Maven
-
-```bash
-git clone https://github.com/biacasiano/tabula.git
-cd tabula
-mvn exec:java
-```
-
-### Gerando o JAR executável (Fat JAR)
-
-```bash
-mvn package
-java -jar target/tabula-1.0.0-SNAPSHOT.jar
-```
+#### Alternativas opcionais
+- **Pelo IntelliJ IDEA / VS Code:** abra a pasta `tabula`, aguarde o Maven sincronizar, abra `TabulaApp.java` e clique em **Run (▶)**.
+- **Gerar um `.jar` executável:**
+  ```bash
+  mvn package
+  java -jar target/tabula-1.0.0-SNAPSHOT.jar
+  ```
