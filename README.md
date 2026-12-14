@@ -26,7 +26,8 @@
   - **Remover:** na própria janela de edição do evento, clique em **remover** (com janela de confirmação).
 - **Formulário dinâmico por subclasse:** ao escolher **Reunião**, **Tarefa** ou **Lembrete**, o campo específico muda automaticamente (`local / link`, checkbox `concluída` ou `notificar antes em minutos`).
 - **Filtros em tempo real:** filtre instantaneamente por **Tipo** (`todos`, `reunião`, `tarefa`, `lembrete`) e por **Importância** (`todas`, `baixa`, `média`, `alta`, `urgente`), com botão **limpar** e contador dinâmico.
-- **Tooltips e dados iniciais:** passar o mouse sobre um cartão destaca a borda e mostra todos os detalhes; ao abrir o programa, **6 eventos variados de exemplo** já são carregados automaticamente.
+- **Persistência automática local:** todas as alterações (criação, edição e remoção) são salvas automaticamente em `~/.tabula/eventos.json` (no Windows, `C:\Users\<usuario>\.tabula\eventos.json`), mantendo sua agenda preservada ao fechar e reabrir o programa.
+- **Tooltips e dados iniciais:** passar o mouse sobre um cartão destaca a borda e mostra todos os detalhes; na primeira abertura, **6 eventos variados de exemplo** são carregados automaticamente.
 
 ---
 
@@ -84,10 +85,11 @@ tabula/
     │   └── Lembrete.java                  # Subclasse (+ notificarAntes)
     ├── service/
     │   ├── EventoRepository.java          # Interface CRUD
-    │   ├── EventoRepositoryMemoria.java   # Implementação em memória
+    │   ├── EventoRepositoryArquivo.java   # Persistência local automática em ~/.tabula/eventos.json
+    │   ├── EventoRepositoryMemoria.java   # Implementação em memória (útil para testes)
     │   ├── FiltroEventos.java             # Record Predicate<Evento>
     │   ├── AgendaService.java             # CRUD, filtros e notificação à UI
-    │   └── DadosIniciais.java             # 6 eventos iniciais de exemplo
+    │   └── DadosIniciais.java             # 6 eventos iniciais na primeira abertura
     └── ui/
         ├── Tema.java                      # Paleta, tipografia monoespaçada e logo vetorial
         ├── CartaoEvento.java              # Componente visual que delega ao Evento

@@ -2,7 +2,7 @@ package br.com.tabula.app;
 
 import br.com.tabula.service.AgendaService;
 import br.com.tabula.service.DadosIniciais;
-import br.com.tabula.service.EventoRepositoryMemoria;
+import br.com.tabula.service.EventoRepositoryArquivo;
 import br.com.tabula.ui.TabulaFrame;
 import br.com.tabula.ui.Tema;
 import com.formdev.flatlaf.FlatLightLaf;
@@ -21,8 +21,11 @@ public final class TabulaApp {
         configurarVisual();
 
         SwingUtilities.invokeLater(() -> {
-            AgendaService service = new AgendaService(new EventoRepositoryMemoria());
-            DadosIniciais.carregar(service);
+            EventoRepositoryArquivo repository = new EventoRepositoryArquivo();
+            AgendaService service = new AgendaService(repository);
+            if (repository.isPrimeiraExecucao()) {
+                DadosIniciais.carregar(service);
+            }
 
             TabulaFrame frame = new TabulaFrame(service);
             frame.setVisible(true);
